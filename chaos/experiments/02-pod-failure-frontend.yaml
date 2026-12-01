@@ -1,0 +1,35 @@
+# ==============================================================================
+# Experiment 02: Pod Chaos (pod-failure) on frontend
+#
+# Steady-State Hypothesis:
+#   If 1 of 2 frontend pods becomes unavailable for 30s (pod-failure),
+#   the Service endpoints controller routes traffic to the healthy replica,
+#   keeping synthetic user availability >= 98% and p95 latency < 500ms.
+#
+# Blast Radius Control:
+#   - Namespace: online-boutique
+#   - Label selector: app=frontend, tier=web
+#   - Mode: one
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: pod-failure-frontend
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: pod-chaos
+    chaos.platform/severity: medium
+  annotations:
+    chaos.platform/hypothesis: >-
+      Failing 1 of 2 frontend pods for 30s shifts traffic to the surviving pod
+      with minimal transient errors and full automatic recovery.
+spec:
+  action: pod-failure
+  mode: one
+  duration: "30s"
+  selector:
+    namespaces:
+      - online-boutique
+    labelSelectors:
+      app: frontend
+      tier: web

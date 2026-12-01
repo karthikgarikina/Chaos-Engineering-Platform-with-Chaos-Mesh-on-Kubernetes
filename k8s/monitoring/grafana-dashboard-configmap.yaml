@@ -1,0 +1,308 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-chaos-dashboard
+  namespace: monitoring
+data:
+  chaos-sli-dashboard.json: |
+    {
+      "annotations": {
+        "list": [
+          {
+            "builtIn": 1,
+            "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+            "enable": true,
+            "hide": true,
+            "iconColor": "rgba(0, 211, 255, 1)",
+            "name": "Annotations & Alerts",
+            "type": "dashboard"
+          },
+          {
+            "datasource": { "type": "prometheus", "uid": "prometheus" },
+            "enable": true,
+            "expr": "sum(chaos_mesh_experiments{phase=\"Running\"}) > 0",
+            "iconColor": "rgba(255, 96, 96, 1)",
+            "name": "Active Chaos Injection",
+            "step": "5s",
+            "tagKeys": "namespace,kind",
+            "titleFormat": "Chaos Active"
+          }
+        ]
+      },
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "id": null,
+      "links": [],
+      "liveNow": true,
+      "panels": [
+        {
+          "type": "row",
+          "title": "Service Level Indicators (SLIs) & Chaos Control Status",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+          "id": 100
+        },
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Frontend Availability (%)",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 2,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "red", "value": null },
+                  { "color": "yellow", "value": 95 },
+                  { "color": "green", "value": 99 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "100 * sum(rate(http_requests_total{service=\"frontend\",status=~\"2..\"}[1m])) / clamp_min(sum(rate(http_requests_total{service=\"frontend\"}[1m])), 0.001)",
+              "legendFormat": "Availability"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Frontend p95 Latency (ms)",
+          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 300 },
+                  { "color": "red", "value": 500 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "1000 * histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{service=\"frontend\"}[1m])) by (le))",
+              "legendFormat": "p95 Latency"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "Active Chaos Experiments",
+          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "orange", "value": 1 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum(chaos_mesh_experiments{phase=\"Running\"}) or vector(0)",
+              "legendFormat": "Running"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "Ready Pods (online-boutique)",
+          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "red", "value": null },
+                  { "color": "yellow", "value": 6 },
+                  { "color": "green", "value": 8 }
+                ]
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum(kube_pod_status_ready{namespace=\"online-boutique\",condition=\"true\"})",
+              "legendFormat": "Ready Pods"
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "title": "Golden Signals — Latency & Errors",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+          "id": 101
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Service Request Latency p95 (ms) — SLO: 500ms",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": { "lineWidth": 2, "fillOpacity": 15 }
+            }
+          },
+          "targets": [
+            {
+              "expr": "1000 * histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[1m])) by (le, service))",
+              "legendFormat": "{{service}} p95"
+            },
+            {
+              "expr": "1000 * histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket{service=\"frontend\"}[1m])) by (le))",
+              "legendFormat": "frontend p50"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Error Rate, Dependency Faults & Degraded Fallback (req/s)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "custom": { "lineWidth": 2, "fillOpacity": 20 }
+            }
+          },
+          "targets": [
+            {
+              "expr": "sum(rate(http_requests_total{status=~\"5..\"}[1m])) by (service)",
+              "legendFormat": "{{service}} 5xx"
+            },
+            {
+              "expr": "sum(rate(frontend_dependency_errors_total[1m])) by (dependency)",
+              "legendFormat": "dep-err: {{dependency}}"
+            },
+            {
+              "expr": "sum(rate(frontend_degraded_responses_total[1m]))",
+              "legendFormat": "frontend degraded fallback"
+            },
+            {
+              "expr": "sum(rate(cart_fallback_total[1m]))",
+              "legendFormat": "cart memory fallback"
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "title": "Golden Signals — Traffic, Disk I/O & Chaos Mesh Activity",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+          "id": 102
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Traffic (Requests/sec by Microservice)",
+          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 15 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "reqps" } },
+          "targets": [
+            {
+              "expr": "sum(rate(http_requests_total[1m])) by (service)",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Order Service Disk I/O Latency p95 (ms) — I/O Chaos Impact",
+          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 15 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "ms" } },
+          "targets": [
+            {
+              "expr": "1000 * histogram_quantile(0.95, sum(rate(order_io_duration_seconds_bucket[1m])) by (le, operation))",
+              "legendFormat": "order disk {{operation}} p95"
+            },
+            {
+              "expr": "sum(rate(order_io_errors_total[1m]))",
+              "legendFormat": "order io errors/s"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Chaos Mesh Experiments by Kind & Phase",
+          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 15 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "chaos_mesh_experiments",
+              "legendFormat": "{{kind}} ({{phase}})"
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "title": "Golden Signals — Saturation (CPU, Memory & Pod Restarts)",
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 },
+          "id": 103
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "Pod CPU Usage (cores) — Stress Chaos Impact",
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "short" } },
+          "targets": [
+            {
+              "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"online-boutique\",container!=\"\"}[1m])) by (pod)",
+              "legendFormat": "{{pod}}"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "Pod Memory Working Set (MB) & Container Restarts",
+          "gridPos": { "h": 7, "w": 12, "x": 12, "y": 23 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "decmbytes" } },
+          "targets": [
+            {
+              "expr": "sum(container_memory_working_set_bytes{namespace=\"online-boutique\",container!=\"\"}) by (pod) / 1000000",
+              "legendFormat": "{{pod}} Mem (MB)"
+            },
+            {
+              "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"online-boutique\"}) by (pod)",
+              "legendFormat": "{{pod}} Restarts"
+            }
+          ]
+        }
+      ],
+      "refresh": "5s",
+      "schemaVersion": 39,
+      "style": "dark",
+      "tags": ["chaos-mesh", "sli", "golden-signals", "online-boutique"],
+      "templating": { "list": [] },
+      "time": { "from": "now-15m", "to": "now" },
+      "title": "Chaos Engineering — Online Boutique SLIs & Chaos Impact",
+      "uid": "chaos-online-boutique"
+    }

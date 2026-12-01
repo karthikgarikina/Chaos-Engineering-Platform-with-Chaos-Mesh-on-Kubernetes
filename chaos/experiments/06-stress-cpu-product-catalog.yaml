@@ -1,0 +1,38 @@
+# ==============================================================================
+# Experiment 06: Stress Chaos (CPU saturation) on product-catalog
+#
+# Steady-State Hypothesis:
+#   If 1 product-catalog pod experiences 80% CPU stress across 2 workers for 45s,
+#   Kubernetes CPU limits contain noisy-neighbor impact to that pod while the
+#   second replica continues serving traffic with frontend p95 latency < 500ms.
+#
+# Blast Radius Control:
+#   - Namespace: online-boutique
+#   - Label selector: app=product-catalog, tier=backend
+#   - Mode: one (only 1 replica stressed)
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: stress-cpu-product-catalog
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: stress-chaos
+    chaos.platform/severity: medium
+  annotations:
+    chaos.platform/hypothesis: >-
+      80% CPU stress on 1 product-catalog pod raises container CPU saturation
+      without violating frontend 500ms p95 latency SLO.
+spec:
+  mode: one
+  duration: "45s"
+  selector:
+    namespaces:
+      - online-boutique
+    labelSelectors:
+      app: product-catalog
+      tier: backend
+  stressors:
+    cpu:
+      workers: 2
+      load: 80

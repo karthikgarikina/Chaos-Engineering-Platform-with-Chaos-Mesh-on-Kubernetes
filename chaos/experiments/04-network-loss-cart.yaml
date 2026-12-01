@@ -1,0 +1,46 @@
+# ==============================================================================
+# Experiment 04: Network Chaos (packet loss) between cart-service -> redis-cart
+#
+# Steady-State Hypothesis:
+#   If 25% of packets between cart-service and redis-cart are dropped for 30s,
+#   cart-service's 1.2s socket timeout and in-memory fallback prevent 5xx errors
+#   from cascading to checkout, keeping frontend checkout availability >= 95%.
+#
+# Blast Radius Control:
+#   - Source: online-boutique / app=cart-service
+#   - Target: online-boutique / app=redis-cart
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: network-loss-cart-redis
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: network-chaos
+    chaos.platform/severity: medium
+  annotations:
+    chaos.platform/hypothesis: >-
+      25% packet loss between cart-service and redis-cart triggers bounded timeouts
+      and in-memory cart fallback without crashing frontend checkout.
+spec:
+  action: loss
+  mode: all
+  duration: "30s"
+  selector:
+    namespaces:
+      - online-boutique
+    labelSelectors:
+      app: cart-service
+      tier: backend
+  loss:
+    loss: "25"
+    correlation: "25"
+  direction: to
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - online-boutique
+      labelSelectors:
+        app: redis-cart
+        tier: datastore

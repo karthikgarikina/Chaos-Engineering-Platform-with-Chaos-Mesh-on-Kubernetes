@@ -1,0 +1,49 @@
+# ==============================================================================
+# Experiment 03: Network Chaos (latency/delay) between frontend -> product-catalog
+#
+# Steady-State Hypothesis:
+#   If the product-catalog service experiences 200ms of network latency
+#   (with 30ms jitter), the frontend should remain available (100% HTTP 2xx)
+#   and show a healthy or degraded-but-functional experience, with overall
+#   frontend p95 latency staying below 500ms.
+#
+# Blast Radius Control:
+#   - Source selector: namespace=online-boutique, app=frontend
+#   - Target selector: namespace=online-boutique, app=product-catalog
+#   - Direction: to (only egress from frontend to product-catalog)
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: network-delay-catalog
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: network-chaos
+    chaos.platform/severity: medium
+  annotations:
+    chaos.platform/hypothesis: >-
+      With 200ms network delay to product-catalog, frontend remains available
+      with overall p95 latency <500ms.
+spec:
+  action: delay
+  mode: all
+  duration: "45s"
+  selector:
+    namespaces:
+      - online-boutique
+    labelSelectors:
+      app: frontend
+      tier: web
+  delay:
+    latency: "200ms"
+    jitter: "30ms"
+    correlation: "25"
+  direction: to
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - online-boutique
+      labelSelectors:
+        app: product-catalog
+        tier: backend

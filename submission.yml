@@ -1,0 +1,98 @@
+# ==============================================================================
+# Chaos Engineering Platform — Submission Pipeline & Verification Specification
+# ==============================================================================
+version: "1.0"
+project:
+  name: chaos-engineering-platform-with-chaos-mesh
+  orchestrator: kubernetes-kind
+  chaos_engine: chaos-mesh
+  monitoring:
+    - prometheus
+    - grafana
+    - kube-state-metrics
+  target_application: online-boutique
+
+environment:
+  env_file: .env
+  template_file: .env.example
+
+deployment:
+  entrypoint: "docker compose up -d --build"
+  iac:
+    kind_config: infrastructure/kind/cluster-config.yaml
+    helm_values: infrastructure/helm/chaos-mesh-values.yaml
+    terraform_dir: infrastructure/terraform
+    kubernetes_manifests:
+      - k8s/namespaces/namespaces.yaml
+      - k8s/monitoring/kube-state-metrics.yaml
+      - k8s/monitoring/prometheus.yaml
+      - k8s/monitoring/grafana-dashboard-configmap.yaml
+      - k8s/monitoring/grafana.yaml
+      - k8s/app/online-boutique.yaml
+
+safety_controls:
+  namespace_isolation:
+    controller_flag: "controllerManager.enableFilterNamespace=true"
+    target_opt_in_annotation: "chaos-mesh.org/inject=enabled"
+    protected_namespaces:
+      - kube-system
+      - monitoring
+      - chaos-mesh
+  workload_pause_annotation: "chaos-mesh.org/pause=true"
+  preflight_health_check:
+    script: scripts/preflight-check.sh
+    crd: chaos/checks/preflight-statuscheck.yaml
+  negative_blast_radius_test: chaos/safety/blast-radius-guard-test.yaml
+
+chaos_experiments:
+  - id: exp-01
+    category: PodChaos
+    action: pod-kill
+    manifest: chaos/experiments/01-pod-kill-product-catalog.yaml
+  - id: exp-02
+    category: PodChaos
+    action: pod-failure
+    manifest: chaos/experiments/02-pod-failure-frontend.yaml
+  - id: exp-03
+    category: NetworkChaos
+    action: delay
+    manifest: chaos/experiments/03-network-delay-catalog.yaml
+  - id: exp-04
+    category: NetworkChaos
+    action: loss
+    manifest: chaos/experiments/04-network-loss-cart.yaml
+  - id: exp-05
+    category: IOChaos
+    action: latency
+    manifest: chaos/experiments/05-io-latency-order-service.yaml
+  - id: exp-06
+    category: StressChaos
+    action: cpu-stress
+    manifest: chaos/experiments/06-stress-cpu-product-catalog.yaml
+  - id: exp-07
+    category: HTTPChaos
+    action: response-503-replace
+    manifest: chaos/experiments/07-http-fault-product-catalog.yaml
+
+automation:
+  workflow: chaos/workflows/resilience-gameday-workflow.yaml
+  schedule: chaos/schedules/nightly-chaos-schedule.yaml
+
+execution_steps:
+  - name: deploy-platform
+    run: docker compose up -d --build
+  - name: wait-platform-healthy
+    run: docker inspect -f '{{.State.Health.Status}}' chaos-platform-runner
+  - name: run-preflight-check
+    run: docker exec chaos-platform-runner bash /workspace/scripts/preflight-check.sh
+  - name: run-chaos-workflow-and-verify
+    run: docker exec chaos-platform-runner bash /workspace/scripts/verify-platform.sh
+
+endpoints:
+  online_boutique_app: "http://localhost:8088"
+  grafana_dashboard: "http://localhost:3030"
+  prometheus_ui: "http://localhost:9090"
+  chaos_mesh_dashboard: "http://localhost:2333"
+
+reporting:
+  resilience_report: docs/RESILIENCE_REPORT.md

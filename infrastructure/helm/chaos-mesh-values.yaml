@@ -1,0 +1,54 @@
+# Chaos Mesh Helm Values for Kind (containerd) + Strict Blast Radius Isolation
+controllerManager:
+  replicaCount: 1
+  # Enforce namespace-level blast radius: ONLY namespaces annotated with
+  # "chaos-mesh.org/inject: enabled" can receive chaos injections.
+  # Protects kube-system, monitoring, and chaos-mesh namespaces automatically.
+  enableFilterNamespace: true
+  env:
+    METRICS_PORT: 10080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+  httpPort: 31766
+  grpcPort: 31767
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+dashboard:
+  create: true
+  securityMode: false
+  service:
+    type: NodePort
+    nodePort: 30233
+  env:
+    LISTEN_HOST: 0.0.0.0
+    LISTEN_PORT: 2333
+    METRIC_HOST: 0.0.0.0
+    METRIC_PORT: 2334
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+dnsServer:
+  create: false
+
+prometheus:
+  create: false

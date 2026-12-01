@@ -1,0 +1,44 @@
+# ==============================================================================
+# Experiment 05: I/O Chaos (filesystem latency) on order-service
+#
+# Steady-State Hypothesis:
+#   If file system I/O operations on /var/lib/order-data inside order-service
+#   experience 250ms latency on 80% of operations for 45s, order persistence
+#   latency increases measurably in order_io_duration_seconds, yet stays within
+#   frontend's 2.5s order timeout so checkout succeeds without 503 timeouts.
+#
+# Blast Radius Control:
+#   - Namespace: online-boutique
+#   - Label selector: app=order-service, tier=stateful
+#   - Volume path scoped strictly to /var/lib/order-data
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: IOChaos
+metadata:
+  name: io-latency-order-service
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: io-chaos
+    chaos.platform/severity: medium
+  annotations:
+    chaos.platform/hypothesis: >-
+      Injecting 250ms I/O latency on order-service /var/lib/order-data increases
+      order_io_duration_seconds p95 without exceeding the 2.5s checkout timeout.
+spec:
+  action: latency
+  mode: one
+  duration: "45s"
+  selector:
+    namespaces:
+      - online-boutique
+    labelSelectors:
+      app: order-service
+      tier: stateful
+  volumePath: /var/lib/order-data
+  path: /var/lib/order-data/*
+  delay: "250ms"
+  percent: 80
+  methods:
+    - write
+    - read
+    - fsync

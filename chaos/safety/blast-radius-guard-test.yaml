@@ -1,0 +1,25 @@
+# ==============================================================================
+# Blast Radius Safety Guard Verification (Negative Test)
+#
+# Purpose:
+#   Attempts to target the 'monitoring' namespace (which lacks the required
+#   'chaos-mesh.org/inject: enabled' annotation). Because Chaos Mesh is
+#   configured with controllerManager.enableFilterNamespace=true, Chaos Mesh
+#   blocks injection into Prometheus/Grafana/kube-system pods.
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: blast-radius-negative-guard-test
+  namespace: online-boutique
+  labels:
+    chaos.platform/role: safety-verification
+spec:
+  action: pod-kill
+  mode: one
+  gracePeriod: 0
+  selector:
+    namespaces:
+      - monitoring
+    labelSelectors:
+      app: prometheus

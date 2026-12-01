@@ -1,0 +1,36 @@
+# ==============================================================================
+# Experiment 01: Pod Chaos (pod-kill) on product-catalog
+#
+# Steady-State Hypothesis:
+#   If 1 of 2 product-catalog pods is abruptly terminated (SIGKILL),
+#   Kubernetes will reschedule a replacement pod while the remaining replica
+#   and frontend's fallback cache keep frontend availability >= 99% and
+#   p95 latency below 500ms.
+#
+# Blast Radius Control:
+#   - Namespace: online-boutique (annotated chaos-mesh.org/inject=enabled)
+#   - Label selector: app=product-catalog, tier=backend
+#   - Mode: one (at most 1 replica affected)
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: pod-kill-product-catalog
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: pod-chaos
+    chaos.platform/severity: low
+  annotations:
+    chaos.platform/hypothesis: >-
+      Killing 1 of 2 product-catalog pods preserves >=99% frontend availability
+      with p95 latency <500ms via Kubernetes load balancing and frontend fallback.
+spec:
+  action: pod-kill
+  mode: one
+  gracePeriod: 0
+  selector:
+    namespaces:
+      - online-boutique
+    labelSelectors:
+      app: product-catalog
+      tier: backend

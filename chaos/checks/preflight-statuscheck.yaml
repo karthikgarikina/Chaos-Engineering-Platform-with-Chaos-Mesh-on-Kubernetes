@@ -1,0 +1,27 @@
+# ==============================================================================
+# Pre-Flight Steady-State Health Check (StatusCheck CRD)
+#
+# Purpose:
+#   Verifies the target Online Boutique frontend is healthy (HTTP 200)
+#   and returning steady-state responses before any chaos experiment begins.
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StatusCheck
+metadata:
+  name: preflight-frontend-steady-state
+  namespace: online-boutique
+  labels:
+    chaos.platform/role: preflight-check
+spec:
+  mode: Synchronous
+  type: HTTP
+  duration: "30s"
+  intervalSeconds: 3
+  timeoutSeconds: 2
+  successThreshold: 2
+  failureThreshold: 2
+  http:
+    method: GET
+    url: http://frontend.online-boutique.svc.cluster.local:8080/healthz
+    criteria:
+      statusCode: "200"

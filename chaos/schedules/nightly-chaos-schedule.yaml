@@ -1,0 +1,46 @@
+# ==============================================================================
+# Automated Chaos Schedule: Nightly Resilience Validation
+#
+# Purpose:
+#   Runs a bounded NetworkChaos delay test against product-catalog every night
+#   at 02:00 UTC to detect latency regressions or brittle timeouts automatically.
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: nightly-catalog-latency-schedule
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: scheduled-chaos
+  annotations:
+    chaos.platform/hypothesis: >-
+      Nightly 200ms network latency injection on product-catalog confirms
+      frontend remains healthy and within 500ms p95 latency SLO.
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  historyLimit: 5
+  type: NetworkChaos
+  networkChaos:
+    action: delay
+    mode: all
+    duration: "45s"
+    selector:
+      namespaces:
+        - online-boutique
+      labelSelectors:
+        app: frontend
+        tier: web
+    delay:
+      latency: "200ms"
+      jitter: "20ms"
+      correlation: "25"
+    direction: to
+    target:
+      mode: all
+      selector:
+        namespaces:
+          - online-boutique
+        labelSelectors:
+          app: product-catalog
+          tier: backend

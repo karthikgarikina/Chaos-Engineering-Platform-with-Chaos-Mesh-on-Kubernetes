@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: online-boutique
+  labels:
+    name: online-boutique
+    environment: chaos-target
+  annotations:
+    # Opt-in annotation required by Chaos Mesh controllerManager.enableFilterNamespace=true
+    chaos-mesh.org/inject: "enabled"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    name: monitoring
+    environment: observability
+    # Intentionally NOT annotated with chaos-mesh.org/inject=enabled (blast-radius protected)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chaos-mesh
+  labels:
+    name: chaos-mesh
+    environment: control-plane
+    # Intentionally NOT annotated with chaos-mesh.org/inject=enabled (blast-radius protected)

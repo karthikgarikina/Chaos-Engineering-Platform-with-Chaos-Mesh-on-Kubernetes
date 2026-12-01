@@ -1,0 +1,24 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: chaos-platform
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # Online Boutique Frontend (NodePort 30080)
+      - containerPort: 30080
+        hostPort: 8088
+        protocol: TCP
+      # Prometheus UI & API (NodePort 30090)
+      - containerPort: 30090
+        hostPort: 9090
+        protocol: TCP
+      # Grafana Dashboard UI (NodePort 30300)
+      - containerPort: 30300
+        hostPort: 3030
+        protocol: TCP
+      # Chaos Mesh Dashboard (NodePort 30233)
+      - containerPort: 30233
+        hostPort: 2333
+        protocol: TCP
+  - role: worker
+  - role: worker

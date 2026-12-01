@@ -1,0 +1,42 @@
+# ==============================================================================
+# Experiment 07: HTTP Chaos (HTTP 503 response fault) on product-catalog
+#
+# Steady-State Hypothesis:
+#   If product-catalog returns HTTP 503 Service Unavailable on GET /products
+#   requests for 30s, frontend's retry + fallback cache activates
+#   (frontend_degraded_responses_total increases), returning HTTP 200 with
+#   degraded=true and keeping user-facing availability at 100%.
+#
+# Blast Radius Control:
+#   - Namespace: online-boutique
+#   - Label selector: app=product-catalog, tier=backend
+#   - Port: 8081, Method: GET, Path: /products*
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: HTTPChaos
+metadata:
+  name: http-fault-product-catalog
+  namespace: online-boutique
+  labels:
+    chaos.platform/category: http-chaos
+    chaos.platform/severity: high
+  annotations:
+    chaos.platform/hypothesis: >-
+      Replacing product-catalog GET /products responses with HTTP 503 triggers
+      frontend fallback cache (degraded=true) while preserving 100% HTTP 200
+      availability on the storefront.
+spec:
+  mode: all
+  duration: "30s"
+  selector:
+    namespaces:
+      - online-boutique
+    labelSelectors:
+      app: product-catalog
+      tier: backend
+  target: Response
+  port: 8081
+  method: GET
+  path: /products*
+  replace:
+    code: 503

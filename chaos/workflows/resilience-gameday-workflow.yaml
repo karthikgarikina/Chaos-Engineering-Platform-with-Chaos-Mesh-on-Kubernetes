@@ -1,0 +1,167 @@
+# ==============================================================================
+# Chaos Mesh Workflow: Automated Multi-Failure Resilience GameDay
+#
+# Pipeline Sequence:
+#   1. preflight-steady-state  (StatusCheck - aborts workflow if unhealthy)
+#   2. stage-pod-kill          (PodChaos - kills 1 product-catalog replica)
+#   3. stage-network-delay     (NetworkChaos - 200ms latency to product-catalog)
+#   4. stage-io-latency        (IOChaos - 250ms disk I/O delay on order-service)
+#   5. stage-cpu-stress        (StressChaos - 80% CPU stress on product-catalog)
+#   6. stage-http-503-fault    (HTTPChaos - 503 response on product-catalog)
+#   7. postflight-recovery     (StatusCheck - verifies full steady-state recovery)
+# ==============================================================================
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Workflow
+metadata:
+  name: resilience-gameday-workflow
+  namespace: online-boutique
+  labels:
+    chaos.platform/type: gameday-workflow
+  annotations:
+    chaos.platform/hypothesis: >-
+      Under sequential Pod, Network, I/O, CPU Stress, and HTTP 503 faults,
+      Online Boutique maintains storefront availability via replica failover
+      and fallback caching, and recovers to HTTP 200 steady state post-chaos.
+spec:
+  entry: gameday-pipeline
+  templates:
+    - name: gameday-pipeline
+      templateType: Serial
+      deadline: 5m
+      children:
+        - preflight-steady-state
+        - stage-pod-kill
+        - stage-network-delay
+        - stage-io-latency
+        - stage-cpu-stress
+        - stage-http-503-fault
+        - postflight-recovery
+
+    - name: preflight-steady-state
+      templateType: StatusCheck
+      abortWithStatusCheck: true
+      statusCheck:
+        mode: Synchronous
+        type: HTTP
+        duration: "20s"
+        intervalSeconds: 3
+        timeoutSeconds: 2
+        successThreshold: 2
+        failureThreshold: 2
+        http:
+          method: GET
+          url: http://frontend.online-boutique.svc.cluster.local:8080/healthz
+          criteria:
+            statusCode: "200"
+
+    - name: stage-pod-kill
+      templateType: PodChaos
+      deadline: 20s
+      podChaos:
+        action: pod-kill
+        mode: one
+        gracePeriod: 0
+        selector:
+          namespaces:
+            - online-boutique
+          labelSelectors:
+            app: product-catalog
+            tier: backend
+
+    - name: stage-network-delay
+      templateType: NetworkChaos
+      deadline: 25s
+      networkChaos:
+        action: delay
+        mode: all
+        selector:
+          namespaces:
+            - online-boutique
+          labelSelectors:
+            app: frontend
+            tier: web
+        delay:
+          latency: "200ms"
+          jitter: "25ms"
+          correlation: "25"
+        direction: to
+        target:
+          mode: all
+          selector:
+            namespaces:
+              - online-boutique
+            labelSelectors:
+              app: product-catalog
+              tier: backend
+
+    - name: stage-io-latency
+      templateType: IOChaos
+      deadline: 25s
+      ioChaos:
+        action: latency
+        mode: one
+        selector:
+          namespaces:
+            - online-boutique
+          labelSelectors:
+            app: order-service
+            tier: stateful
+        volumePath: /var/lib/order-data
+        path: /var/lib/order-data/*
+        delay: "250ms"
+        percent: 80
+        methods:
+          - write
+          - read
+          - fsync
+
+    - name: stage-cpu-stress
+      templateType: StressChaos
+      deadline: 25s
+      stressChaos:
+        mode: one
+        selector:
+          namespaces:
+            - online-boutique
+          labelSelectors:
+            app: product-catalog
+            tier: backend
+        stressors:
+          cpu:
+            workers: 2
+            load: 80
+
+    - name: stage-http-503-fault
+      templateType: HTTPChaos
+      deadline: 25s
+      httpChaos:
+        mode: all
+        selector:
+          namespaces:
+            - online-boutique
+          labelSelectors:
+            app: product-catalog
+            tier: backend
+        target: Response
+        port: 8081
+        method: GET
+        path: /products*
+        replace:
+          code: 503
+
+    - name: postflight-recovery
+      templateType: StatusCheck
+      abortWithStatusCheck: true
+      statusCheck:
+        mode: Synchronous
+        type: HTTP
+        duration: "30s"
+        intervalSeconds: 3
+        timeoutSeconds: 2
+        successThreshold: 2
+        failureThreshold: 3
+        http:
+          method: GET
+          url: http://frontend.online-boutique.svc.cluster.local:8080/api/products
+          criteria:
+            statusCode: "200"

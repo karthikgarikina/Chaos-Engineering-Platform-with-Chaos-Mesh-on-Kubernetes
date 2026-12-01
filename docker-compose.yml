@@ -1,0 +1,18 @@
+services:
+  chaos-platform:
+    build:
+      context: .
+      dockerfile: docker/bootstrap/Dockerfile
+    container_name: chaos-platform-runner
+    env_file:
+      - .env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/workspace
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/platform.ready && kubectl --kubeconfig=/tmp/kubeconfig-internal get nodes | grep -q Ready"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 120s
