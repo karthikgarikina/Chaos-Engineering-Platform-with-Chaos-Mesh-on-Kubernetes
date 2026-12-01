@@ -5,9 +5,9 @@
 #   1. preflight-steady-state  (StatusCheck - aborts workflow if unhealthy)
 #   2. stage-pod-kill          (PodChaos - kills 1 product-catalog replica)
 #   3. stage-network-delay     (NetworkChaos - 200ms latency to product-catalog)
-#   4. stage-io-latency        (IOChaos - 250ms disk I/O delay on order-service)
-#   5. stage-cpu-stress        (StressChaos - 80% CPU stress on product-catalog)
-#   6. stage-http-503-fault    (HTTPChaos - 503 response on product-catalog)
+#   4. stage-network-loss      (NetworkChaos - 25% packet loss cart -> redis)
+#   5. stage-io-latency        (IOChaos - 250ms disk I/O delay on order-service)
+#   6. stage-cpu-stress        (StressChaos - 80% CPU stress on product-catalog)
 #   7. postflight-recovery     (StatusCheck - verifies full steady-state recovery)
 # ==============================================================================
 apiVersion: chaos-mesh.org/v1alpha1
@@ -19,7 +19,7 @@ metadata:
     chaos.platform/type: gameday-workflow
   annotations:
     chaos.platform/hypothesis: >-
-      Under sequential Pod, Network, I/O, CPU Stress, and HTTP 503 faults,
+      Under sequential Pod, Network (delay & loss), I/O, and CPU Stress faults,
       Online Boutique maintains storefront availability via replica failover
       and fallback caching, and recovers to HTTP 200 steady state post-chaos.
 spec:
@@ -32,9 +32,9 @@ spec:
         - preflight-steady-state
         - stage-pod-kill
         - stage-network-delay
+        - stage-network-loss
         - stage-io-latency
         - stage-cpu-stress
-        - stage-http-503-fault
         - postflight-recovery
 
     - name: preflight-steady-state
@@ -131,23 +131,30 @@ spec:
             workers: 2
             load: 80
 
-    - name: stage-http-503-fault
-      templateType: HTTPChaos
-      deadline: 25s
-      httpChaos:
+    - name: stage-network-loss
+      templateType: NetworkChaos
+      deadline: 20s
+      networkChaos:
+        action: loss
         mode: all
         selector:
           namespaces:
             - online-boutique
           labelSelectors:
-            app: product-catalog
+            app: cart-service
             tier: backend
-        target: Response
-        port: 8081
-        method: GET
-        path: /products*
-        replace:
-          code: 503
+        loss:
+          loss: "25"
+          correlation: "25"
+        direction: to
+        target:
+          mode: all
+          selector:
+            namespaces:
+              - online-boutique
+            labelSelectors:
+              app: redis-cart
+              tier: datastore
 
     - name: postflight-recovery
       templateType: StatusCheck

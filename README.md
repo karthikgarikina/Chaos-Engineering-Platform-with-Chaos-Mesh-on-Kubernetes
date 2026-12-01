@@ -47,7 +47,7 @@ This repository provides a declarative, end-to-end **Chaos Engineering Platform*
   4. **Stress Chaos**: CPU saturation (`2` workers, `80%` load) on `product-catalog`
   5. **HTTP Chaos**: HTTP `503` response replacement on `product-catalog` (`GET /products*`)
 - **Automation & Safety Controls**:
-  - **Chaos Workflow** (`chaos/workflows/resilience-gameday-workflow.yaml`): Chains pre-flight `StatusCheck` -> Pod -> Network -> I/O -> Stress -> HTTP chaos -> post-flight recovery `StatusCheck`.
+  - **Chaos Workflow** (`chaos/workflows/resilience-gameday-workflow.yaml`): Chains pre-flight `StatusCheck` -> Pod (`pod-kill`) -> Network (`delay` & `loss`) -> I/O (`latency`) -> Stress (`CPU`) -> post-flight recovery `StatusCheck`.
   - **Scheduled Chaos** (`chaos/schedules/nightly-chaos-schedule.yaml`): Runs nightly at `0 2 * * *` (`Schedule` CRD).
   - **Blast Radius Isolation**: `controllerManager.enableFilterNamespace=true` ensures only `online-boutique` (`chaos-mesh.org/inject: enabled`) can be injected; `kube-system`, `monitoring`, and `chaos-mesh` are protected. `load-generator` uses `chaos-mesh.org/pause: "true"`.
   - **Pre-Flight Steady-State Checks**: `scripts/preflight-check.sh` and `chaos/checks/preflight-statuscheck.yaml`.

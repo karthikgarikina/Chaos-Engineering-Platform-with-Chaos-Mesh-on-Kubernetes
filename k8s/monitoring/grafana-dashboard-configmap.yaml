@@ -20,7 +20,7 @@ data:
           {
             "datasource": { "type": "prometheus", "uid": "prometheus" },
             "enable": true,
-            "expr": "sum(chaos_mesh_experiments{phase=\"Running\"}) > 0",
+            "expr": "sum(chaos_controller_manager_chaos_experiments{phase=~\"running|injecting\"}) > 0",
             "iconColor": "rgba(255, 96, 96, 1)",
             "name": "Active Chaos Injection",
             "step": "5s",
@@ -116,7 +116,7 @@ data:
           },
           "targets": [
             {
-              "expr": "sum(chaos_mesh_experiments{phase=\"Running\"}) or vector(0)",
+              "expr": "sum(chaos_controller_manager_chaos_experiments{phase=~\"running|injecting\"}) or vector(0)",
               "legendFormat": "Running"
             }
           ]
@@ -253,8 +253,16 @@ data:
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "targets": [
             {
-              "expr": "chaos_mesh_experiments",
+              "expr": "sum by (kind, phase) (chaos_controller_manager_chaos_experiments)",
               "legendFormat": "{{kind}} ({{phase}})"
+            },
+            {
+              "expr": "sum(chaos_controller_manager_chaos_workflows) or vector(0)",
+              "legendFormat": "Workflows"
+            },
+            {
+              "expr": "sum(chaos_controller_manager_chaos_schedules) or vector(0)",
+              "legendFormat": "Schedules"
             }
           ]
         },

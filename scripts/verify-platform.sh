@@ -76,7 +76,7 @@ kubectl ${KUBECONFIG_ARG} delete -f /workspace/chaos/safety/blast-radius-guard-t
 echo "[6/6] Executing Pre-Flight Check & Full Chaos Mesh GameDay Workflow..."
 bash /workspace/scripts/preflight-check.sh
 
-kubectl ${KUBECONFIG_ARG} delete -f /workspace/chaos/workflows/resilience-gameday-workflow.yaml --ignore-not-found >/dev/null 2>&1 || true
+kubectl ${KUBECONFIG_ARG} delete -f /workspace/chaos/workflows/resilience-gameday-workflow.yaml --ignore-not-found --wait=true >/dev/null 2>&1 || true
 kubectl ${KUBECONFIG_ARG} apply -f /workspace/chaos/workflows/resilience-gameday-workflow.yaml
 
 echo "  Waiting for Workflow 'resilience-gameday-workflow' to complete (up to 300s)..."
